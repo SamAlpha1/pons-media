@@ -1,0 +1,66 @@
+name: Media Archive Integrity
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-png:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate PNG structure and chunk checksums
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import struct
+          import zlib
+
+          root = Path("pons-media")
+          files = sorted(root.rglob("*.png"))
+          if not files:
+              raise SystemExit("No PNG assets found under pons-media/")
+
+          signature = b"\x89PNG\r\n\x1a\n"
+          for path in files:
+              if path.is_symlink() or not path.is_file():
+                  raise SystemExit(f"Unexpected non-regular asset: {path}")
+              data = path.read_bytes()
+              if not data.startswith(signature):
+                  raise SystemExit(f"Invalid PNG signature: {path}")
+              offset = len(signature)
+              chunk_index = 0
+              saw_idat = False
+              saw_iend = False
+              while offset < len(data):
+                  if offset + 12 > len(data):
+                      raise SystemExit(f"Truncated PNG chunk header: {path}")
+                  length = struct.unpack(">I", data[offset:offset + 4])[0]
+                  kind = data[offset + 4:offset + 8]
+                  end = offset + 12 + length
+                  if end > len(data):
+                      raise SystemExit(f"Truncated PNG chunk data: {path}")
+                  chunk_data = data[offset + 8:offset + 8 + length]
+                  expected_crc = struct.unpack(">I", data[offset + 8 + length:end])[0]
+                  actual_crc = zlib.crc32(kind + chunk_data) & 0xffffffff
+                  if actual_crc != expected_crc:
+                      raise SystemExit(f"PNG chunk CRC mismatch: {path}")
+                  if chunk_index == 0 and (kind != b"IHDR" or length != 13):
+                      raise SystemExit(f"PNG must begin with a 13-byte IHDR: {path}")
+                  if kind == b"IDAT":
+                      saw_idat = True
+                  if kind == b"IEND":
+                      if length != 0:
+                          raise SystemExit(f"PNG IEND chunk must be empty: {path}")
+                      saw_iend = True
+                      offset = end
+                      break
+                  offset = end
+                  chunk_index += 1
+              if not saw_idat or not saw_iend or offset != len(data):
+                  raise SystemExit(f"PNG is missing IDAT/IEND or has trailing data: {path}")
+          print(f"Validated {len(files)} PNG assets and all chunk CRCs.")
+          PY
