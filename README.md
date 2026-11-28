@@ -25,6 +25,10 @@ The repository currently contains 131 PNG assets. This README intentionally does
 - Before deleting or replacing an asset, search the Pons project for references to its full path.
 - Add a short-lived manifest or descriptive metadata alongside a future asset-ingestion change if human-readable discovery is needed.
 
+## Automated integrity checks
+
+GitHub Actions validates each PNG file signature, chunk boundaries, IHDR/IDAT/IEND structure, and per-chunk CRC checksums on pushes and pull requests. This catches common corruption but does not establish image authenticity, ownership, or licensing.
+
 ## Integrity and privacy
 
 - Treat asset paths as identifiers, not as proof of authenticity or ownership.
