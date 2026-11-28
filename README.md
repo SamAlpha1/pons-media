@@ -27,7 +27,7 @@ The repository currently contains 131 PNG assets. This README intentionally does
 
 ## Automated integrity checks
 
-GitHub Actions validates each PNG file signature, chunk boundaries, IHDR/IDAT/IEND structure, and per-chunk CRC checksums on pushes and pull requests. This catches common corruption but does not establish image authenticity, ownership, or licensing.
+GitHub Actions checks that every `.png` path is a regular file with a PNG signature and non-empty payload on pushes and pull requests. This is an inventory-level check, not a full image decoder or proof of authenticity, ownership, or licensing. Legacy asset bytes are preserved unchanged.
 
 ## Integrity and privacy
 
